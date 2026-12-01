@@ -1,3 +1,9 @@
+/*
+Bloque de algoritmo Bitonico para N elementos de n bits con ENTRADA SERIE y SALIDA PARALELA
+María Florencia Rosatelli
+*/
+
+
 library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
 use IEEE.NUMERIC_STD.ALL;
