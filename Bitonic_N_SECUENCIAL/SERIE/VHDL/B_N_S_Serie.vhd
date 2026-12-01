@@ -87,7 +87,7 @@ begin
                 for s in 0 to (N_DATOS - 2) loop
 						R_ETAPAS_N(0)(s + 1) <= R_ETAPAS_N(0)(s); 
 					 end loop;
-				R_ETAPAS_N(0)(N_DATOS - 1) <= DATOS;
+				R_ETAPAS_N(0)(0) <= DATOS; --Entra por el principio y empuja hacia arriba
 				
 				-- R intermedios
                 for j in 0 to TOTAL_E - 1 loop -- carga hasta el registro etapa + 1 que voy a tomar como r_salida
