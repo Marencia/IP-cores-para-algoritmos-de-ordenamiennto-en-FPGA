@@ -17,32 +17,28 @@ architecture sim of tb_B_N_S_SERIE is
     signal sim_done  : boolean := false;
 
     constant CLK_PERIOD : time := 10 ns;
-
-    type t_test_array is array (0 to 15) of std_logic_vector(N_BITS-1 downto 0);
     
-    -- Primer conjunto de 16 números
-    constant TEST_DATA_1 : t_test_array := (
-        std_logic_vector(to_unsigned(45, N_BITS)), std_logic_vector(to_unsigned(12, N_BITS)),
-        std_logic_vector(to_unsigned(89, N_BITS)), std_logic_vector(to_unsigned(3,  N_BITS)),
-        std_logic_vector(to_unsigned(76, N_BITS)), std_logic_vector(to_unsigned(23, N_BITS)),
-        std_logic_vector(to_unsigned(1,  N_BITS)), std_logic_vector(to_unsigned(99, N_BITS)),
-        std_logic_vector(to_unsigned(54, N_BITS)), std_logic_vector(to_unsigned(32, N_BITS)),
-        std_logic_vector(to_unsigned(11, N_BITS)), std_logic_vector(to_unsigned(88, N_BITS)),
-        std_logic_vector(to_unsigned(65, N_BITS)), std_logic_vector(to_unsigned(4,  N_BITS)),
-        std_logic_vector(to_unsigned(33, N_BITS)), std_logic_vector(to_unsigned(7,  N_BITS))
-    );
+    -- Parametrización automática usando Global_types
+    constant TOTAL_E         : natural := N_ETAPAS(N_DATOS);
+    constant LATENCIA_CICLOS : natural := N_DATOS + TOTAL_E;
 
-    -- Segundo conjunto de 16 números
-    constant TEST_DATA_2 : t_test_array := (
-        std_logic_vector(to_unsigned(200, N_BITS)), std_logic_vector(to_unsigned(15, N_BITS)),
-        std_logic_vector(to_unsigned(140, N_BITS)), std_logic_vector(to_unsigned(5,  N_BITS)),
-        std_logic_vector(to_unsigned(250, N_BITS)), std_logic_vector(to_unsigned(60, N_BITS)),
-        std_logic_vector(to_unsigned(18,  N_BITS)), std_logic_vector(to_unsigned(90, N_BITS)),
-        std_logic_vector(to_unsigned(110, N_BITS)), std_logic_vector(to_unsigned(2,  N_BITS)),
-        std_logic_vector(to_unsigned(77,  N_BITS)), std_logic_vector(to_unsigned(42, N_BITS)),
-        std_logic_vector(to_unsigned(199, N_BITS)), std_logic_vector(to_unsigned(8,  N_BITS)),
-        std_logic_vector(to_unsigned(130, N_BITS)), std_logic_vector(to_unsigned(25, N_BITS))
-    );
+    type t_test_array is array (0 to N_DATOS - 1) of std_logic_vector(N_BITS-1 downto 0);
+
+    -- Función para generar N_DATOS desordenados de forma automática
+    function generar_datos(offset : natural) return t_test_array is
+        variable arr : t_test_array;
+        variable val : natural;
+    begin
+        for i in 0 to N_DATOS - 1 loop
+            -- Fórmula simple para generar valores distintos y desordenados según N_BITS
+            val := ((N_DATOS - i) * 13 + offset) mod (2 ** N_BITS);
+            arr(i) := std_logic_vector(to_unsigned(val, N_BITS));
+        end loop;
+        return arr;
+    end function;
+
+    constant TEST_DATA_1 : t_test_array := generar_datos(5);
+    constant TEST_DATA_2 : t_test_array := generar_datos(20);
 
 begin
 
@@ -68,10 +64,10 @@ begin
         wait;
     end process;
 
-    -- Proceso de estímulos (1000 ns en total)
+    -- Proceso de estímulos parametrizado por N_DATOS y TOTAL_E
     stim_process : process
     begin
-        -- 1. Reset inicial (40 ns)
+        -- 1. Reset inicial (4 ciclos)
         reset    <= '1';
         valid_in <= '0';
         DATOS    <= (others => '0');
@@ -79,28 +75,39 @@ begin
         reset <= '0';
         wait for CLK_PERIOD;
 
-        -- 2. Inyectar Conjunto 1 (160 ns) con valid_in activo
+        -- 2. Inyectar Conjunto 1 (dura exactamente N_DATOS ciclos)
         valid_in <= '1';
-        for i in 0 to 15 loop
+        for i in 0 to N_DATOS - 1 loop
             DATOS <= TEST_DATA_1(i);
             wait for CLK_PERIOD;
         end loop;
 
-        -- 3. Inyectar Conjunto 2 inmediatamente después (160 ns)
-        for i in 0 to 15 loop
+        -- 3. Inyectar Conjunto 2 inmediatamente después (N_DATOS ciclos más)
+        for i in 0 to N_DATOS - 1 loop
             DATOS <= TEST_DATA_2(i);
             wait for CLK_PERIOD;
         end loop;
 
-        -- 4. Desactivar valid_in y esperar hasta completar los 1000 ns
+        -- 4. Desactivar valid_in y esperar a que el pipeline se vacíe por completo
         valid_in <= '0';
         DATOS    <= (others => '0');
-        wait for CLK_PERIOD * 64;
+        wait for CLK_PERIOD * (TOTAL_E + 10);
 
-        -- 5. Detener la simulación limpiamente
+        -- 5. Detener la simulación
         sim_done <= true;
-        assert false report "Simulación de 1000 ns finalizada." severity note;
+        report "Simulación finalizada para N=" & integer'image(N_DATOS) & 
+               " | Latencia teórica: " & integer'image(LATENCIA_CICLOS) & " ciclos." severity note;
         wait;
+    end process;
+
+    -- Monitor opcional: avisa en la consola cada vez que valid_out se pone en '1'
+    monitor_process : process(clk)
+    begin
+        if rising_edge(clk) then
+            if valid_out = '1' then
+                report "valid_out = '1' detectado en t = " & time'image(now) severity note;
+            end if;
+        end if;
     end process;
 
 end sim;
