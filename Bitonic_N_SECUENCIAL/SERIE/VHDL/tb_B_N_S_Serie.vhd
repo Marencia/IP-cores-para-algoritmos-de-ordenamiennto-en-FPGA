@@ -8,11 +8,13 @@ end tb_B_N_S_SERIE;
 
 architecture sim of tb_B_N_S_SERIE is
 
-    signal clk      : std_logic := '0';
-    signal reset    : std_logic := '1';
-    signal DATOS    : std_logic_vector(N_BITS-1 downto 0) := (others => '0');
-    signal SALIDA   : VEC_DATOS;
-    signal sim_done : boolean := false;
+    signal clk       : std_logic := '0';
+    signal reset     : std_logic := '1';
+    signal valid_in  : std_logic := '0';
+    signal DATOS     : std_logic_vector(N_BITS-1 downto 0) := (others => '0');
+    signal SALIDA    : VEC_DATOS;
+    signal valid_out : std_logic;
+    signal sim_done  : boolean := false;
 
     constant CLK_PERIOD : time := 10 ns;
 
@@ -46,10 +48,12 @@ begin
 
     uut: entity work.B_N_S_SERIE
         port map (
-            clk    => clk,
-            reset  => reset,
-            DATOS  => DATOS,
-            SALIDA => SALIDA
+            clk       => clk,
+            reset     => reset,
+            valid_in  => valid_in,
+            DATOS     => DATOS,
+            SALIDA    => SALIDA,
+            valid_out => valid_out
         );
 
     -- Generador de reloj controlado por sim_done
@@ -68,13 +72,15 @@ begin
     stim_process : process
     begin
         -- 1. Reset inicial (40 ns)
-        reset <= '1';
-        DATOS <= (others => '0');
+        reset    <= '1';
+        valid_in <= '0';
+        DATOS    <= (others => '0');
         wait for CLK_PERIOD * 3;
         reset <= '0';
         wait for CLK_PERIOD;
 
-        -- 2. Inyectar Conjunto 1 (160 ns)
+        -- 2. Inyectar Conjunto 1 (160 ns) con valid_in activo
+        valid_in <= '1';
         for i in 0 to 15 loop
             DATOS <= TEST_DATA_1(i);
             wait for CLK_PERIOD;
@@ -86,8 +92,9 @@ begin
             wait for CLK_PERIOD;
         end loop;
 
-        -- 4. Relleno con ceros y espera hasta completar los 1000 ns (640 ns)
-        DATOS <= (others => '0');
+        -- 4. Desactivar valid_in y esperar hasta completar los 1000 ns
+        valid_in <= '0';
+        DATOS    <= (others => '0');
         wait for CLK_PERIOD * 64;
 
         -- 5. Detener la simulación limpiamente
